@@ -1,10 +1,13 @@
 
 import { useState } from "react";
 import "./App.css";
+import { useAuth } from "./auth";
 
 function App() {
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
+
+  const { login } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -14,7 +17,6 @@ function App() {
     const username = form.elements.username.value.trim();
     const password = form.elements.password.value;
 
-    // Registration validation
     if (!isLogin) {
       const fullName = form.elements.fullName.value.trim();
       const email = form.elements.email.value.trim();
@@ -32,67 +34,51 @@ function App() {
       }
     }
 
-    // API URL
-    const url = isLogin
-      ? "http://127.0.0.1:8000/api/auth/login/"
-      : "http://127.0.0.1:8000/api/auth/register/";
-
-    // Request body
-    const body = isLogin
-      ? {
-          username,
-          password,
-        }
-      : {
-          username,
-          first_name: form.elements.fullName.value.trim(),
-          email: form.elements.email.value.trim(),
-          password,
-          confirm_password:
-            form.elements.confirmPassword.value,
-        };
-
     try {
       setLoading(true);
 
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        alert(
-          data.detail ||
-          data.password ||
-          data.username ||
-          data.email ||
-          JSON.stringify(data)
-        );
-        return;
-      }
-
       if (isLogin) {
-        // Save JWT tokens
-        localStorage.setItem("accessToken", data.access);
-        localStorage.setItem("refreshToken", data.refresh);
-
-        // Save user information
-        localStorage.setItem(
-          "user",
-          JSON.stringify(data.user)
-        );
+        // Login using AuthContext
+        await login(username, password);
 
         alert("Login successful!");
 
-        // Dashboard redirect can be added here
+        // Dashboard redirect can be added later
         // window.location.href = "/dashboard";
 
       } else {
+        // Registration API
+        const response = await fetch(
+          "http://127.0.0.1:8000/api/auth/register/",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              username,
+              first_name: form.elements.fullName.value.trim(),
+              email: form.elements.email.value.trim(),
+              password,
+              confirm_password:
+                form.elements.confirmPassword.value,
+            }),
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          alert(
+            data.detail ||
+            data.password ||
+            data.username ||
+            data.email ||
+            JSON.stringify(data)
+          );
+          return;
+        }
+
         alert("Registration successful! Please login.");
 
         setIsLogin(true);
@@ -103,6 +89,7 @@ function App() {
       console.error("Authentication Error:", error);
 
       alert(
+        error.message ||
         "Server connection failed. Please check Django server and API connection."
       );
 
@@ -160,7 +147,6 @@ function App() {
         <section className="form-section">
           <div className="form-card">
 
-            {/* Heading */}
             <div className="form-heading">
               <h2>
                 {isLogin
@@ -201,7 +187,6 @@ function App() {
             {/* Authentication Form */}
             <form onSubmit={handleSubmit}>
 
-              {/* Full Name */}
               {!isLogin && (
                 <>
                   <label>Full Name</label>
@@ -212,12 +197,7 @@ function App() {
                     placeholder="Enter your full name"
                     required
                   />
-                </>
-              )}
 
-              {/* Email */}
-              {!isLogin && (
-                <>
                   <label>Email Address</label>
 
                   <input
@@ -229,7 +209,6 @@ function App() {
                 </>
               )}
 
-              {/* Username */}
               <label>Username</label>
 
               <input
@@ -240,7 +219,6 @@ function App() {
                 autoComplete="username"
               />
 
-              {/* Password */}
               <label>Password</label>
 
               <input
@@ -256,7 +234,6 @@ function App() {
                 }
               />
 
-              {/* Confirm Password */}
               {!isLogin && (
                 <>
                   <label>Confirm Password</label>
@@ -272,7 +249,6 @@ function App() {
                 </>
               )}
 
-              {/* Forgot Password */}
               {isLogin && (
                 <div className="forgot">
                   <a href="#forgot">
@@ -281,7 +257,6 @@ function App() {
                 </div>
               )}
 
-              {/* Submit Button */}
               <button
                 className="submit-btn"
                 type="submit"
@@ -313,7 +288,6 @@ function App() {
 
             </p>
 
-            {/* Terms */}
             <p className="terms">
               By continuing, you agree to our Terms & Privacy Policy.
             </p>

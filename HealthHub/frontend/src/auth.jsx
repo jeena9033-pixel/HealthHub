@@ -1,0 +1,69 @@
+
+import { createContext, useContext, useEffect, useState } from "react";
+import api from "./api";
+
+const AuthContext = createContext(null);
+
+export const useAuth = () => useContext(AuthContext);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(
+    JSON.parse(localStorage.getItem("user") || "null")
+  );
+
+  const [loading, setLoading] = useState(
+    !!localStorage.getItem("accessToken")
+  );
+
+  const refreshUser = async () => {
+    try {
+      const response = await api.get("/auth/me/");
+      setUser(response.data);
+      localStorage.setItem("user", JSON.stringify(response.data));
+    } catch {
+      logout();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (localStorage.getItem("accessToken")) {
+      refreshUser();
+    }
+  }, []);
+
+  const login = async (username, password) => {
+    const { data } = await api.post("/auth/login/", {
+      username,
+      password,
+    });
+
+    localStorage.setItem("accessToken", data.access);
+    localStorage.setItem("refreshToken", data.refresh);
+    localStorage.setItem("user", JSON.stringify(data.user));
+
+    setUser(data.user);
+    return data.user;
+  };
+
+  const logout = () => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+    localStorage.removeItem("user");
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export const homePath = (user) => ({
+  PATIENT: "/appointments",
+  DOCTOR: "/doctor",
+  HOSPITAL_ADMIN: "/hospital-admin",
+  SUPER_ADMIN: "/super-admin",
+}[user?.role] || "/");
