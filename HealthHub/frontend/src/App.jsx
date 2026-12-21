@@ -9,29 +9,47 @@ function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const form = e.target;
+    const form = e.currentTarget;
 
-    const email = form.email.value;
-    const username = form.username.value;
-    const password = form.password.value;
+    const username = form.elements.username.value.trim();
+    const password = form.elements.password.value;
 
-    if (!isLogin && password !== form.confirmPassword.value) {
-      alert("Passwords do not match!");
-      return;
+    // Registration validation
+    if (!isLogin) {
+      const fullName = form.elements.fullName.value.trim();
+      const email = form.elements.email.value.trim();
+      const confirmPassword =
+        form.elements.confirmPassword.value;
+
+      if (password !== confirmPassword) {
+        alert("Passwords do not match!");
+        return;
+      }
+
+      if (!fullName || !email) {
+        alert("Please fill in all required fields.");
+        return;
+      }
     }
 
+    // API URL
     const url = isLogin
       ? "http://127.0.0.1:8000/api/auth/login/"
       : "http://127.0.0.1:8000/api/auth/register/";
 
+    // Request body
     const body = isLogin
-      ? { username, password }
+      ? {
+          username,
+          password,
+        }
       : {
           username,
-          first_name: form.fullName.value,
-          email,
+          first_name: form.elements.fullName.value.trim(),
+          email: form.elements.email.value.trim(),
           password,
-          confirm_password: form.confirmPassword.value,
+          confirm_password:
+            form.elements.confirmPassword.value,
         };
 
     try {
@@ -48,20 +66,46 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(JSON.stringify(data));
+        alert(
+          data.detail ||
+          data.password ||
+          data.username ||
+          data.email ||
+          JSON.stringify(data)
+        );
         return;
       }
 
       if (isLogin) {
+        // Save JWT tokens
         localStorage.setItem("accessToken", data.access);
         localStorage.setItem("refreshToken", data.refresh);
+
+        // Save user information
+        localStorage.setItem(
+          "user",
+          JSON.stringify(data.user)
+        );
+
         alert("Login successful!");
+
+        // Dashboard redirect can be added here
+        // window.location.href = "/dashboard";
+
       } else {
         alert("Registration successful! Please login.");
+
         setIsLogin(true);
+        form.reset();
       }
+
     } catch (error) {
-      alert("Server connection failed. Check Django server.");
+      console.error("Authentication Error:", error);
+
+      alert(
+        "Server connection failed. Please check Django server and API connection."
+      );
+
     } finally {
       setLoading(false);
     }
@@ -69,35 +113,61 @@ function App() {
 
   return (
     <div className="auth-page">
+
+      {/* Navbar */}
       <nav className="navbar">
         <div className="logo">
           <span className="logo-icon">✚</span>
           Health Hub
         </div>
-        <span className="nav-text">Your Health, Our Priority</span>
+
+        <span className="nav-text">
+          Your Health, Our Priority
+        </span>
       </nav>
 
+      {/* Main Container */}
       <main className="auth-container">
+
+        {/* Welcome Section */}
         <section className="welcome-section">
           <div className="welcome-content">
-            <span className="tagline">WELCOME TO HEALTH HUB</span>
-            <h1>Your Health Journey Starts Here.</h1>
+
+            <span className="tagline">
+              WELCOME TO HEALTH HUB
+            </span>
+
+            <h1>
+              Your Health Journey Starts Here.
+            </h1>
+
             <p>
-              Find trusted hospitals, connect with experienced doctors,
-              and manage your healthcare appointments in one place.
+              Find trusted hospitals, connect with experienced
+              doctors, and manage your healthcare appointments
+              in one place.
             </p>
+
             <div className="features">
               <div>✓ Find hospitals near you</div>
               <div>✓ Book doctor appointments</div>
               <div>✓ Manage your medical records</div>
             </div>
+
           </div>
         </section>
 
+        {/* Form Section */}
         <section className="form-section">
           <div className="form-card">
+
+            {/* Heading */}
             <div className="form-heading">
-              <h2>{isLogin ? "Welcome Back!" : "Create Account"}</h2>
+              <h2>
+                {isLogin
+                  ? "Welcome Back!"
+                  : "Create Account"}
+              </h2>
+
               <p>
                 {isLogin
                   ? "Please enter your details to sign in."
@@ -105,27 +175,37 @@ function App() {
               </p>
             </div>
 
+            {/* Login / Register Tabs */}
             <div className="tabs">
+
               <button
                 className={isLogin ? "active" : ""}
                 onClick={() => setIsLogin(true)}
                 type="button"
+                disabled={loading}
               >
                 Login
               </button>
+
               <button
                 className={!isLogin ? "active" : ""}
                 onClick={() => setIsLogin(false)}
                 type="button"
+                disabled={loading}
               >
                 Register
               </button>
+
             </div>
 
+            {/* Authentication Form */}
             <form onSubmit={handleSubmit}>
+
+              {/* Full Name */}
               {!isLogin && (
                 <>
                   <label>Full Name</label>
+
                   <input
                     type="text"
                     name="fullName"
@@ -135,9 +215,11 @@ function App() {
                 </>
               )}
 
+              {/* Email */}
               {!isLogin && (
                 <>
                   <label>Email Address</label>
+
                   <input
                     type="email"
                     name="email"
@@ -147,42 +229,59 @@ function App() {
                 </>
               )}
 
+              {/* Username */}
               <label>Username</label>
+
               <input
                 type="text"
                 name="username"
                 placeholder="Enter your username"
                 required
+                autoComplete="username"
               />
 
+              {/* Password */}
               <label>Password</label>
+
               <input
                 type="password"
                 name="password"
                 placeholder="Enter your password"
                 required
                 minLength={8}
+                autoComplete={
+                  isLogin
+                    ? "current-password"
+                    : "new-password"
+                }
               />
 
+              {/* Confirm Password */}
               {!isLogin && (
                 <>
                   <label>Confirm Password</label>
+
                   <input
                     type="password"
                     name="confirmPassword"
                     placeholder="Confirm your password"
                     required
                     minLength={8}
+                    autoComplete="new-password"
                   />
                 </>
               )}
 
+              {/* Forgot Password */}
               {isLogin && (
                 <div className="forgot">
-                  <a href="#forgot">Forgot password?</a>
+                  <a href="#forgot">
+                    Forgot password?
+                  </a>
                 </div>
               )}
 
+              {/* Submit Button */}
               <button
                 className="submit-btn"
                 type="submit"
@@ -194,28 +293,41 @@ function App() {
                     ? "Login to Health Hub →"
                     : "Create Account →"}
               </button>
+
             </form>
 
+            {/* Switch Login / Register */}
             <p className="switch-text">
+
               {isLogin
                 ? "Don't have an account?"
                 : "Already have an account?"}
+
               <button
                 onClick={() => setIsLogin(!isLogin)}
                 type="button"
+                disabled={loading}
               >
                 {isLogin ? " Register" : " Login"}
               </button>
+
             </p>
 
+            {/* Terms */}
             <p className="terms">
               By continuing, you agree to our Terms & Privacy Policy.
             </p>
+
           </div>
         </section>
+
       </main>
 
-      <footer>© 2026 Health Hub. All rights reserved.</footer>
+      {/* Footer */}
+      <footer>
+        © 2026 Health Hub. All rights reserved.
+      </footer>
+
     </div>
   );
 }
