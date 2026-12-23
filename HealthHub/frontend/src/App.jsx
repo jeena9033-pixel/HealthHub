@@ -1,14 +1,31 @@
 
 import { useState } from "react";
 import "./App.css";
-import { useAuth } from "./auth";
+import Home from "./Home";
+import { useAuth, homePath } from "./auth";
 
 function App() {
+  const [page, setPage] = useState("home");
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [selectedRole, setSelectedRole] = useState("PATIENT");
 
   const { login } = useAuth();
 
+  // Open Login Page
+  const openLogin = () => {
+    setIsLogin(true);
+    setPage("auth");
+  };
+
+  // Open Register Page
+  const openRegister = () => {
+    setIsLogin(true);
+    setPage("auth");
+    setSelectedRole("PATIENT");
+  };
+
+  // Submit Login / Registration
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -17,69 +34,91 @@ function App() {
     const username = form.elements.username.value.trim();
     const password = form.elements.password.value;
 
-    if (!isLogin) {
-      const fullName = form.elements.fullName.value.trim();
-      const email = form.elements.email.value.trim();
-      const confirmPassword =
-        form.elements.confirmPassword.value;
-
-      if (password !== confirmPassword) {
-        alert("Passwords do not match!");
-        return;
-      }
-
-      if (!fullName || !email) {
-        alert("Please fill in all required fields.");
-        return;
-      }
-    }
-
     try {
       setLoading(true);
 
+      // LOGIN
       if (isLogin) {
-        // Login using AuthContext
-        await login(username, password);
+        const loggedInUser = await login(
+          username,
+          password,
+          selectedRole
+        );
 
         alert("Login successful!");
 
-        // Dashboard redirect can be added later
-        // window.location.href = "/dashboard";
+        window.location.href = homePath(loggedInUser);
+      }
 
-      } else {
-        // Registration API
+      // REGISTER
+      else {
+        const fullName = form.elements.fullName.value.trim();
+        const email = form.elements.email.value.trim();
+        const phone = form.elements.phone.value.trim();
+
+        const confirmPassword =
+          form.elements.confirmPassword.value;
+
+        if (password !== confirmPassword) {
+          alert("Passwords do not match!");
+          return;
+        }
+
         const response = await fetch(
           "http://127.0.0.1:8000/api/auth/register/",
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              "Accept": "application/json",
             },
             body: JSON.stringify({
               username,
-              first_name: form.elements.fullName.value.trim(),
-              email: form.elements.email.value.trim(),
+              first_name: fullName,
+              email,
+              phone,
               password,
-              confirm_password:
-                form.elements.confirmPassword.value,
+              confirm_password: confirmPassword,
+              role: selectedRole,
             }),
           }
         );
 
-        const data = await response.json();
+        const responseText = await response.text();
+
+        let data;
+
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          console.error("Invalid server response:", responseText);
+
+          alert(
+            `Server returned an invalid response. Status: ${response.status}`
+          );
+          return;
+        }
 
         if (!response.ok) {
           alert(
             data.detail ||
-            data.password ||
-            data.username ||
-            data.email ||
+            data.password?.[0] ||
+            data.username?.[0] ||
+            data.email?.[0] ||
             JSON.stringify(data)
           );
           return;
         }
 
-        alert("Registration successful! Please login.");
+        if (selectedRole === "PATIENT") {
+          alert(
+            "Patient registration successful! Please login."
+          );
+        } else {
+          alert(
+            "Registration successful! Your account is waiting for admin approval."
+          );
+        }
 
         setIsLogin(true);
         form.reset();
@@ -89,8 +128,9 @@ function App() {
       console.error("Authentication Error:", error);
 
       alert(
+        error.response?.data?.detail ||
         error.message ||
-        "Server connection failed. Please check Django server and API connection."
+        "Server connection failed. Please check Django server."
       );
 
     } finally {
@@ -98,12 +138,26 @@ function App() {
     }
   };
 
+  // HOME PAGE
+  if (page === "home") {
+    return (
+      <Home
+        onLogin={openLogin}
+        onRegister={openRegister}
+      />
+    );
+  }
+
+  // LOGIN / REGISTER PAGE
   return (
     <div className="auth-page">
 
-      {/* Navbar */}
       <nav className="navbar">
-        <div className="logo">
+        <div
+          className="logo"
+          onClick={() => setPage("home")}
+          style={{ cursor: "pointer" }}
+        >
           <span className="logo-icon">✚</span>
           Health Hub
         </div>
@@ -113,10 +167,8 @@ function App() {
         </span>
       </nav>
 
-      {/* Main Container */}
       <main className="auth-container">
 
-        {/* Welcome Section */}
         <section className="welcome-section">
           <div className="welcome-content">
 
@@ -124,9 +176,7 @@ function App() {
               WELCOME TO HEALTH HUB
             </span>
 
-            <h1>
-              Your Health Journey Starts Here.
-            </h1>
+            <h1>Your Health Journey Starts Here.</h1>
 
             <p>
               Find trusted hospitals, connect with experienced
@@ -143,15 +193,22 @@ function App() {
           </div>
         </section>
 
-        {/* Form Section */}
         <section className="form-section">
+
           <div className="form-card">
 
+            <button
+              type="button"
+              className="back-home-btn"
+              onClick={() => setPage("home")}
+            >
+              ← Back to Home
+            </button>
+
             <div className="form-heading">
+
               <h2>
-                {isLogin
-                  ? "Welcome Back!"
-                  : "Create Account"}
+                {isLogin ? "Welcome Back!" : "Create Account"}
               </h2>
 
               <p>
@@ -159,9 +216,31 @@ function App() {
                   ? "Please enter your details to sign in."
                   : "Join Health Hub and manage your healthcare."}
               </p>
+
             </div>
 
-            {/* Login / Register Tabs */}
+            {/* Account Type */}
+            <label htmlFor="accountRole">
+              Select Account Type
+            </label>
+
+            <select
+              id="accountRole"
+              className="role-select"
+              value={selectedRole}
+              onChange={(e) => {
+                setSelectedRole(e.target.value);
+                setIsLogin(true);
+              }}
+              disabled={loading}
+            >
+              <option value="PATIENT">Patient</option>
+              <option value="DOCTOR">Doctor</option>
+              <option value="HOSPITAL_ADMIN">Hospital Admin</option>
+              <option value="SUPER_ADMIN">Super Admin</option>
+            </select>
+
+            {/* Tabs */}
             <div className="tabs">
 
               <button
@@ -173,24 +252,25 @@ function App() {
                 Login
               </button>
 
-              <button
-                className={!isLogin ? "active" : ""}
-                onClick={() => setIsLogin(false)}
-                type="button"
-                disabled={loading}
-              >
-                Register
-              </button>
+              {selectedRole !== "SUPER_ADMIN" && (
+                <button
+                  className={!isLogin ? "active" : ""}
+                  onClick={() => setIsLogin(false)}
+                  type="button"
+                  disabled={loading}
+                >
+                  Register
+                </button>
+              )}
 
             </div>
 
-            {/* Authentication Form */}
+            {/* Form */}
             <form onSubmit={handleSubmit}>
 
               {!isLogin && (
                 <>
                   <label>Full Name</label>
-
                   <input
                     type="text"
                     name="fullName"
@@ -199,18 +279,23 @@ function App() {
                   />
 
                   <label>Email Address</label>
-
                   <input
                     type="email"
                     name="email"
                     placeholder="Enter your email"
                     required
                   />
+
+                  <label>Phone Number</label>
+                  <input
+                    type="tel"
+                    name="phone"
+                    placeholder="Enter your phone number"
+                  />
                 </>
               )}
 
               <label>Username</label>
-
               <input
                 type="text"
                 name="username"
@@ -220,7 +305,6 @@ function App() {
               />
 
               <label>Password</label>
-
               <input
                 type="password"
                 name="password"
@@ -228,16 +312,13 @@ function App() {
                 required
                 minLength={8}
                 autoComplete={
-                  isLogin
-                    ? "current-password"
-                    : "new-password"
+                  isLogin ? "current-password" : "new-password"
                 }
               />
 
               {!isLogin && (
                 <>
                   <label>Confirm Password</label>
-
                   <input
                     type="password"
                     name="confirmPassword"
@@ -251,10 +332,15 @@ function App() {
 
               {isLogin && (
                 <div className="forgot">
-                  <a href="#forgot">
-                    Forgot password?
-                  </a>
+                  <a href="#forgot">Forgot password?</a>
                 </div>
+              )}
+
+              {!isLogin && selectedRole !== "PATIENT" && (
+                <p className="approval-note">
+                  Your account requires admin approval
+                  before you can log in.
+                </p>
               )}
 
               <button
@@ -271,33 +357,34 @@ function App() {
 
             </form>
 
-            {/* Switch Login / Register */}
-            <p className="switch-text">
+            {selectedRole !== "SUPER_ADMIN" && (
+              <p className="switch-text">
 
-              {isLogin
-                ? "Don't have an account?"
-                : "Already have an account?"}
+                {isLogin
+                  ? "Don't have an account?"
+                  : "Already have an account?"}
 
-              <button
-                onClick={() => setIsLogin(!isLogin)}
-                type="button"
-                disabled={loading}
-              >
-                {isLogin ? " Register" : " Login"}
-              </button>
+                <button
+                  onClick={() => setIsLogin(!isLogin)}
+                  type="button"
+                  disabled={loading}
+                >
+                  {isLogin ? " Register" : " Login"}
+                </button>
 
-            </p>
+              </p>
+            )}
 
             <p className="terms">
               By continuing, you agree to our Terms & Privacy Policy.
             </p>
 
           </div>
+
         </section>
 
       </main>
 
-      {/* Footer */}
       <footer>
         © 2026 Health Hub. All rights reserved.
       </footer>
